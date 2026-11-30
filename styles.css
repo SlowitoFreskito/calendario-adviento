@@ -474,8 +474,109 @@ h1 {
   max-width: 34em;
 }
 
+.modal-contenido .mensaje { white-space: pre-line; }
 .modal-contenido .texto { white-space: pre-wrap; }
 .modal-contenido .pendiente { color: rgba(8, 66, 62, .75); }
+
+/* ---------- Pergamino (cartas y dedicatorias) ---------- */
+.pergamino {
+  --papel: #fffdf7;
+  --tinta: var(--laguna);
+  position: relative;
+  margin: .4rem auto 0;
+  max-width: 32rem;
+  filter: drop-shadow(0 10px 16px rgba(8, 66, 62, .22));
+}
+
+.pergamino-rodillo {
+  position: relative;
+  z-index: 2;
+  display: block;
+  height: 1.6rem;
+  margin: 0 -.6rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5fd0c3 0%, #9be5dc 30%, var(--turquesa) 60%, var(--pino) 100%);
+  box-shadow: inset 0 -2px 0 rgba(8, 66, 62, .2);
+}
+
+/* Pomos de los extremos */
+.pergamino-rodillo::before,
+.pergamino-rodillo::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 1.1rem;
+  height: 1.9rem;
+  border-radius: 40%;
+  background: linear-gradient(180deg, #f07a6e, var(--coral) 45%, var(--coral-hondo));
+  transform: translateY(-50%);
+}
+.pergamino-rodillo::before { left: -.55rem; }
+.pergamino-rodillo::after { right: -.55rem; }
+
+.pergamino-desliz {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin: -.5rem 0;
+  animation: desenrollar 1.2s cubic-bezier(.25, .8, .3, 1) .15s both;
+}
+
+.pergamino-hoja {
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  background:
+    repeating-linear-gradient(transparent 0 2.05rem, rgba(54, 188, 174, .25) 2.05rem calc(2.05rem + 1px)),
+    var(--papel);
+  background-position: 0 2rem;
+  box-shadow:
+    inset 12px 0 16px -12px rgba(8, 66, 62, .25),
+    inset -12px 0 16px -12px rgba(8, 66, 62, .25);
+}
+
+.pergamino-texto {
+  padding: 2rem 1.6rem 3.6rem;
+  font-family: "Caveat", cursive;
+  font-weight: 500;
+  font-size: clamp(1.45rem, 4.6vw, 1.7rem);
+  line-height: 2.05rem;
+  color: var(--tinta);
+  white-space: pre-line;
+}
+
+.pergamino-texto::first-letter {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 2.6em;
+  line-height: .8;
+  color: var(--coral-hondo);
+  float: left;
+  margin: .15em .12em 0 0;
+}
+
+.pergamino-sello {
+  position: absolute;
+  right: 1.2rem;
+  bottom: 1rem;
+  width: 3.2rem;
+  height: 3.2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  background: radial-gradient(circle at 35% 30%, #f07a6e, var(--coral) 45%, var(--coral-hondo));
+  box-shadow: 0 2px 4px rgba(8, 66, 62, .3), inset 0 0 0 4px rgba(184, 48, 31, .55);
+  transform: rotate(-12deg);
+}
+
+.pergamino-sello svg { width: 1.5rem; fill: rgba(255, 244, 226, .9); }
+
+@keyframes desenrollar {
+  from { grid-template-rows: 0fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pergamino-desliz { animation: none; }
+}
 
 .boton {
   display: inline-block;
@@ -905,4 +1006,215 @@ body:has(.panel-prueba) .pie { padding-bottom: 16rem; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Galleta de la suerte (mensajes de la semana) ---------- */
+.galleta { display: grid; justify-items: center; gap: 1rem; padding: .5rem 0 .5rem; }
+
+.galleta-boton {
+  position: relative;
+  width: min(17rem, 80vw);
+  aspect-ratio: 200 / 110;
+  border: none;
+  background: none;
+  cursor: pointer;
+  animation: galleta-espera 2.4s ease-in-out infinite;
+}
+.galleta-boton:focus-visible { outline: 3px solid var(--laguna); outline-offset: 6px; border-radius: 20px; }
+.galleta-boton:disabled { cursor: default; }
+
+.galleta-mitad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 6px 6px rgba(8, 66, 62, .25));
+  transition: transform .6s cubic-bezier(.3, 1.4, .5, 1);
+  transform-origin: 50% 80%;
+}
+.galleta-masa { fill: var(--mostaza); stroke: #c98f2a; stroke-width: 2.5; stroke-linejoin: round; }
+.galleta-brillo { fill: none; stroke: rgba(255, 253, 247, .7); stroke-width: 5; stroke-linecap: round; }
+.galleta-pliegue { fill: none; stroke: #c98f2a; stroke-width: 3; stroke-linecap: round; }
+
+.galleta-papel-asoma {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 34%;
+  height: 11%;
+  background: #fffdf7;
+  border: 1.5px solid rgba(54, 188, 174, .6);
+  transform: translateX(-50%) rotate(-5deg);
+  transition: opacity .3s ease;
+}
+
+.galleta-ayuda { font-weight: 500; color: rgba(8, 66, 62, .75); }
+
+.galleta.rota .galleta-boton { animation: none; }
+.galleta.rota .izquierda { transform: translate(-16%, 6%) rotate(-22deg); }
+.galleta.rota .derecha { transform: translate(16%, 6%) rotate(22deg); }
+.galleta.rota .galleta-papel-asoma { opacity: 0; }
+
+.galleta-papel {
+  position: relative;
+  width: min(30rem, 100%);
+  margin-top: -1.5rem;
+  padding: 1.4rem 1.4rem 1.5rem;
+  background:
+    repeating-linear-gradient(transparent 0 2.05rem, rgba(54, 188, 174, .25) 2.05rem calc(2.05rem + 1px)),
+    #fffdf7;
+  background-position: 0 1.3rem;
+  border-left: 6px solid var(--coral);
+  box-shadow: 0 10px 22px rgba(8, 66, 62, .2);
+  font-family: "Caveat", cursive;
+  font-weight: 500;
+  font-size: clamp(1.4rem, 4.6vw, 1.65rem);
+  line-height: 2.05rem;
+  color: var(--laguna);
+  transform-origin: top center;
+  animation: papel-sale .7s cubic-bezier(.2, .9, .3, 1.1);
+  outline: none;
+}
+
+@keyframes galleta-espera {
+  0%, 100% { transform: rotate(0); }
+  45% { transform: rotate(0); }
+  50% { transform: rotate(-4deg); }
+  55% { transform: rotate(4deg); }
+  60% { transform: rotate(0); }
+}
+@keyframes papel-sale { from { transform: translateY(-40px) scaleY(.2); opacity: 0; } }
+
+/* ---------- Tarjeta de canción ---------- */
+.cancion { display: grid; justify-items: center; gap: 1.1rem; }
+
+.cancion-tarjeta {
+  width: min(19rem, 100%);
+  padding: 1.3rem 1.3rem 1.1rem;
+  border-radius: 18px;
+  background: linear-gradient(170deg, var(--pino) 0%, var(--laguna) 85%);
+  color: var(--espuma);
+  box-shadow: 0 16px 30px rgba(8, 66, 62, .35);
+  animation: subir .6s cubic-bezier(.2, .9, .3, 1.1);
+}
+
+.cancion-portada {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 25% 20%, var(--rosa), transparent 55%),
+    radial-gradient(circle at 80% 85%, var(--mostaza), transparent 50%),
+    var(--coral);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
+}
+
+.cancion-disco {
+  position: absolute;
+  width: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--arena) 0 9%, var(--laguna) 9.5% 11%, transparent 11.5%),
+    repeating-radial-gradient(circle, #10302d 0 2px, #1a3f3b 2px 4px);
+  animation: girar 6s linear infinite;
+  opacity: .9;
+}
+
+.cancion-portada svg { position: relative; width: 22%; fill: var(--coral); }
+
+.cancion-info { margin-top: 1rem; }
+.cancion-titulo { font-family: var(--serif); font-weight: 700; font-size: 1.35rem; line-height: 1.2; }
+.cancion-artista { opacity: .75; font-weight: 500; }
+
+.cancion-barra { margin-top: .9rem; height: 4px; border-radius: 4px; background: rgba(233, 251, 247, .25); }
+.cancion-barra span { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--espuma); }
+.cancion-tiempos { display: flex; justify-content: space-between; margin-top: .3rem; font-size: .75rem; opacity: .7; }
+
+.cancion-controles { display: flex; align-items: center; justify-content: center; gap: 1.8rem; margin-top: .4rem; }
+.cancion-controles svg { width: 1.6rem; fill: var(--espuma); }
+.cancion-play { width: 3.2rem; height: 3.2rem; border-radius: 50%; background: var(--espuma); display: grid; place-items: center; }
+.cancion-play svg { fill: var(--laguna); }
+
+.cancion-pie { margin-top: .9rem; font-family: "Caveat", cursive; font-size: 1.3rem; text-align: center; color: var(--mostaza); }
+
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ---------- Dato relevante ---------- */
+.dato { text-align: center; padding: .5rem 0; }
+
+.dato-numero {
+  font-family: var(--serif);
+  font-variation-settings: "SOFT" 100, "opsz" 144;
+  font-weight: 800;
+  font-size: clamp(4.5rem, 22vw, 7rem);
+  line-height: 1;
+  color: var(--coral);
+  font-variant-numeric: tabular-nums;
+}
+.dato-unidad { font-family: var(--serif); font-weight: 700; font-size: 1.6rem; }
+.dato-texto { font-family: "Caveat", cursive; font-size: 1.7rem; color: var(--pino); }
+
+.dato-detalles {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: .7rem;
+  margin-top: 1.4rem;
+}
+.dato-detalles li {
+  padding: .9rem .6rem;
+  border-radius: 14px;
+  background: var(--espuma);
+  box-shadow: inset 0 0 0 2px rgba(54, 188, 174, .35);
+  animation: subir .5s cubic-bezier(.2, .9, .3, 1.1) both;
+}
+.dato-detalles li:nth-child(2) { animation-delay: .1s; }
+.dato-detalles li:nth-child(3) { animation-delay: .2s; }
+.dato-detalles strong { display: block; font-family: var(--serif); font-size: 1.5rem; color: var(--laguna); }
+.dato-detalles span { font-size: .9rem; color: rgba(8, 66, 62, .8); }
+.dato-fechas { margin-top: 1rem; font-size: .9rem; color: rgba(8, 66, 62, .7); }
+
+/* ---------- Collage de fotos ---------- */
+.collage-fotos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem .6rem;
+  padding: .6rem 0 1rem;
+}
+
+.polaroid {
+  width: calc(50% - .5rem);
+  max-width: 11rem;
+  padding: .5rem .5rem .3rem;
+  background: #fffdf7;
+  box-shadow: 0 8px 18px rgba(8, 66, 62, .25);
+  transform: rotate(var(--giro, 0deg));
+  animation: polaroid-cae .6s cubic-bezier(.2, .9, .3, 1.1) both;
+}
+.polaroid a { display: block; }
+.polaroid img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 0; max-height: none; }
+.polaroid figcaption {
+  padding: .4rem .2rem .2rem;
+  font-family: "Caveat", cursive;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--laguna);
+}
+
+@media (min-width: 640px) {
+  .polaroid { width: calc(33.333% - .5rem); }
+}
+
+@keyframes polaroid-cae { from { transform: translateY(-30px) rotate(0deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .galleta-boton, .cancion-disco, .polaroid, .galleta-papel, .dato-detalles li { animation: none; }
 }

@@ -5,7 +5,8 @@
 // o haz doble clic en "cifrar-regalos.cmd".
 //
 // Lee:     regalos-originales/1.jpg, 2.mp4, ... 28.png   (un archivo por día, nombre = número)
-//          regalos-originales/textos.json                 (opcional: títulos y mensajes por día)
+//          regalos-originales/7-1.jpg, 7-2.jpg ...        (varios archivos para un mismo día)
+//          regalos-originales/textos.json                 (opcional: título, mensaje, estilo... por día)
 // Escribe: recompensas/1.dat ... 28.dat                   (archivos cifrados, ilegibles sin contraseña)
 //          recompensas/lista.js                           (datos cifrados que usa la web)
 //
@@ -74,15 +75,20 @@ async function main() {
   const rutaTextos = path.join(ORIGEN, "textos.json");
   if (existsSync(rutaTextos)) textos = JSON.parse(await readFile(rutaTextos, "utf8"));
 
-  // Archivos del 1 al 28 (el nombre, sin extensión, es el número del día)
+  // Archivos del 1 al 28 (el nombre es el número del día; "7-2.jpg" = segundo archivo del día 7)
   const archivos = {};
   for (const nombre of await readdir(ORIGEN)) {
-    const m = nombre.match(/^0*(\d{1,2})\.([a-z0-9]+)$/i);
+    const m = nombre.match(/^0*(\d{1,2})(?:-(\d+))?\.([a-z0-9]+)$/i);
     if (!m) continue;
     const dia = Number(m[1]);
     if (dia < 1 || dia > TOTAL_DIAS) continue;
-    if (archivos[dia]) throw new Error(`Hay dos archivos para el día ${dia}: ${archivos[dia]} y ${nombre}`);
-    archivos[dia] = nombre;
+    (archivos[dia] ||= []).push({ nombre, orden: Number(m[2] || 0) });
+  }
+  for (const dia in archivos) {
+    const lista = archivos[dia].sort((a, b) => a.orden - b.orden);
+    if (new Set(lista.map((a) => a.orden)).size !== lista.length)
+      throw new Error(`Hay dos archivos con el mismo número para el día ${dia}: ${lista.map((a) => a.nombre).join(", ")}`);
+    archivos[dia] = lista.map((a) => a.nombre);
   }
 
   // Borramos los cifrados anteriores
@@ -102,25 +108,31 @@ async function main() {
 
   const resumen = [];
   for (let dia = 1; dia <= TOTAL_DIAS; dia++) {
-    const nombre = archivos[dia];
+    const lista = archivos[dia] || [];
     const extra = textos[dia] || textos[String(dia)] || {};
-    if (!nombre && !extra.titulo && !extra.mensaje) continue;
+    if (!lista.length && !Object.keys(extra).length) continue;
 
-    const meta = { titulo: extra.titulo || "", mensaje: extra.mensaje || "" };
+    // Todo lo que haya en textos.json (título, mensaje, estilo, canción...) va cifrado
+    const meta = { ...extra, titulo: extra.titulo || "", mensaje: extra.mensaje || "" };
     const entrada = {};
 
-    if (nombre) {
-      const ext = nombre.split(".").pop().toLowerCase();
-      meta.tipo = TIPOS[ext] || "application/octet-stream";
-      meta.nombre = `regalo-${dia}.${ext}`;
-      const contenido = await readFile(path.join(ORIGEN, nombre));
-      const { iv, cifrado } = await cifrar(llave, contenido);
-      await writeFile(path.join(DESTINO, `${dia}.dat`), cifrado);
-      entrada.archivo = `${dia}.dat`;
-      entrada.iv = b64(iv);
-      resumen.push(`  Día ${String(dia).padStart(2)}: ${nombre} (${(contenido.length / 1048576).toFixed(1)} MB)`);
+    if (lista.length) {
+      meta.archivos = [];
+      entrada.archivos = [];
+      let total = 0;
+      for (const [i, nombre] of lista.entries()) {
+        const ext = nombre.split(".").pop().toLowerCase();
+        const dat = lista.length === 1 ? `${dia}.dat` : `${dia}-${i + 1}.dat`;
+        const contenido = await readFile(path.join(ORIGEN, nombre));
+        const { iv, cifrado } = await cifrar(llave, contenido);
+        await writeFile(path.join(DESTINO, dat), cifrado);
+        meta.archivos.push({ tipo: TIPOS[ext] || "application/octet-stream", nombre: `regalo-${dia}${lista.length > 1 ? "-" + (i + 1) : ""}.${ext}` });
+        entrada.archivos.push({ archivo: dat, iv: b64(iv) });
+        total += contenido.length;
+      }
+      resumen.push(`  Día ${String(dia).padStart(2)}: ${lista.join(", ")} (${(total / 1048576).toFixed(1)} MB)${meta.estilo ? " · " + meta.estilo : ""}`);
     } else {
-      resumen.push(`  Día ${String(dia).padStart(2)}: solo texto`);
+      resumen.push(`  Día ${String(dia).padStart(2)}: solo texto${meta.estilo ? " · " + meta.estilo : ""}`);
     }
 
     const m = await cifrar(llave, enc.encode(JSON.stringify(meta)));

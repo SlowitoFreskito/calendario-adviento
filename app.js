@@ -8,13 +8,11 @@
   const CARPETA = "recompensas/";
   const DIA_MS = 86400000;
 
-  // Modos especiales (se activan añadiendo algo a la dirección):
+  // Modo especial (se activa añadiendo algo a la dirección):
   //   ?modo=prueba  -> simulador: reloj falso que puedes adelantar, con su propio guardado.
   //                    No toca el progreso real.
-  //   ?modo=abierto -> todas las cajas abiertas, para revisar las sorpresas.
   const MODO = new URLSearchParams(location.search).get("modo");
   const MODO_PRUEBA = MODO === "prueba";
-  const MODO_ABIERTO = MODO === "abierto";
   const CLAVE_GUARDADO = (MODO_PRUEBA ? "cajas-prueba-" : "cajas-estado-") + ANIO;
   const CLAVE_DESFASE = "cajas-prueba-desfase-" + ANIO;
 
@@ -58,7 +56,11 @@
     const r = CIFRADO && CIFRADO.regalos[dia];
     if (!r || !llave) return null;
     const meta = JSON.parse(new TextDecoder().decode(await descifrar(r.meta.iv, r.meta.datos)));
-    return { ...meta, archivo: r.archivo, iv: r.iv };
+    // Cada archivo del día: dónde está cifrado (archivo, iv) y qué es (tipo, nombre)
+    const partes = r.archivos
+      ? r.archivos.map((a, i) => ({ ...a, ...(meta.archivos || [])[i] }))
+      : r.archivo ? [{ archivo: r.archivo, iv: r.iv, tipo: meta.tipo, nombre: meta.nombre }] : [];
+    return { ...meta, partes };
   }
 
   async function descargarRegalo(datos) {
@@ -85,11 +87,10 @@
       return { aperturas: e.aperturas || {}, desbloqueos: e.desbloqueos || {} };
     } catch { return { aperturas: {}, desbloqueos: {} }; }
   };
-  const estado = MODO_ABIERTO ? { aperturas: {}, desbloqueos: {} } : leerEstado();
+  const estado = leerEstado();
   const { aperturas, desbloqueos } = estado;
   const abiertas = { has: (dia) => aperturas[dia] != null };
   const guardar = () => {
-    if (MODO_ABIERTO) return;
     try { localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(estado)); } catch { /* sin almacenamiento */ }
   };
   const guardarApertura = (dia) => { aperturas[dia] = ahora(); guardar(); };
@@ -108,7 +109,7 @@
     if (momento <= ahora()) { desbloqueos[dia] = momento; guardar(); }
     return momento;
   };
-  const estaDisponible = (dia) => MODO_ABIERTO || abiertas.has(dia) || ahora() >= desbloqueoDe(dia);
+  const estaDisponible = (dia) => abiertas.has(dia) || ahora() >= desbloqueoDe(dia);
 
   // La primera caja que todavía no se ha desbloqueado (o null si ya lo están todas).
   const siguienteBloqueada = () => {
@@ -254,7 +255,7 @@
   const modalContenido = $("#modalContenido");
   let ultimoFoco = null;
 
-  let urlActual = null;   // URL temporal del regalo descifrado (se libera al cerrar)
+  let urls = [];          // URLs temporales de los regalos descifrados (se liberan al cerrar)
   let peticion = 0;       // evita mezclar regalos si se abren dos seguidos
 
   async function mostrarRecompensa(dia) {
@@ -278,31 +279,210 @@
     if (datos.titulo) $("#modalTitulo").textContent = datos.titulo;
     modalContenido.innerHTML = "";
 
-    if (datos.mensaje) {
-      const p = document.createElement("p");
-      p.className = "mensaje";
-      p.textContent = datos.mensaje;
-      modalContenido.appendChild(p);
+    const partes = datos.partes || [];
+    const estilo = datos.estilo || (partes.length ? "" : "pergamino");
+
+    if (estilo === "galleta" && datos.mensaje) {
+      modalContenido.appendChild(crearGalleta(datos.mensaje));
+    } else if (estilo === "cancion" && datos.cancion) {
+      modalContenido.appendChild(crearCancion(datos));
+    } else if (estilo === "dato" && datos.dato) {
+      modalContenido.appendChild(crearDato(datos.dato));
+      if (datos.mensaje) modalContenido.appendChild(crearMensaje(datos.mensaje));
+    } else if (estilo === "pergamino" && datos.mensaje) {
+      // Cartas y dedicatorias: se desenrollan como un pergamino
+      modalContenido.appendChild(crearPergamino(datos.mensaje));
+    } else if (datos.mensaje && estilo !== "collage") {
+      modalContenido.appendChild(crearMensaje(datos.mensaje));
     }
 
-    if (datos.archivo) {
+    if (partes.length) {
       const hueco = document.createElement("p");
       hueco.className = "mensaje pendiente";
       hueco.textContent = "Abriendo tu regalo…";
       modalContenido.appendChild(hueco);
       try {
-        const blob = await descargarRegalo(datos);
+        const blobs = await Promise.all(partes.map(descargarRegalo));
         if (mia !== peticion) return;
-        urlActual = URL.createObjectURL(blob);
-        hueco.replaceWith(await crearVisor(datos, blob, urlActual));
+        const enlaces = blobs.map((b) => { const u = URL.createObjectURL(b); urls.push(u); return u; });
+        if (estilo === "collage") {
+          hueco.replaceWith(crearCollage(datos, enlaces));
+        } else {
+          const visores = await Promise.all(partes.map((p, i) => crearVisor(p, blobs[i], enlaces[i])));
+          hueco.replaceWith(...visores);
+        }
       } catch {
         if (mia !== peticion) return;
         hueco.textContent = "No se ha podido abrir este regalo. Comprueba la conexión y vuelve a intentarlo.";
       }
-    } else if (!datos.mensaje) {
+    } else if (!modalContenido.children.length) {
       modalContenido.insertAdjacentHTML("beforeend",
         `<p class="mensaje pendiente">La sorpresa de esta caja todavía no está aquí.</p>`);
     }
+  }
+
+  function crearMensaje(texto) {
+    const p = document.createElement("p");
+    p.className = "mensaje";
+    p.textContent = texto;
+    return p;
+  }
+
+  // Galleta de la suerte: al tocarla se parte y sale el papelito con el mensaje
+  function crearGalleta(texto) {
+    const el = document.createElement("div");
+    el.className = "galleta";
+    el.innerHTML = `
+      <button type="button" class="galleta-boton" aria-label="Abrir la galleta de la suerte">
+        <span class="galleta-papel-asoma" aria-hidden="true"></span>
+        <svg class="galleta-mitad izquierda" viewBox="0 0 200 110" aria-hidden="true">
+          <path class="galleta-masa" d="M100 24 C62 0 10 18 12 60 C14 92 52 102 82 88 Q93 83 100 80 L95 67 L103 53 L96 38 Z"/>
+          <path class="galleta-brillo" d="M34 40 C46 24 70 20 88 28"/>
+          <path class="galleta-pliegue" d="M26 62 C46 48 78 52 97 72"/>
+        </svg>
+        <svg class="galleta-mitad derecha" viewBox="0 0 200 110" aria-hidden="true">
+          <path class="galleta-masa" d="M100 24 C138 0 190 18 188 60 C186 92 148 102 118 88 Q107 83 100 80 L95 67 L103 53 L96 38 Z"/>
+          <path class="galleta-pliegue" d="M174 62 C154 48 122 52 103 72"/>
+        </svg>
+      </button>
+      <p class="galleta-ayuda">Toca la galleta para abrirla</p>
+      <div class="galleta-papel" hidden><p></p></div>`;
+    el.querySelector(".galleta-papel p").textContent = texto;
+    const boton = el.querySelector(".galleta-boton");
+    boton.addEventListener("click", async () => {
+      el.classList.add("rota");
+      boton.disabled = true;
+      el.querySelector(".galleta-ayuda").hidden = true;
+      if (!reducirMovimiento) await esperar(550);
+      const papel = el.querySelector(".galleta-papel");
+      papel.hidden = false;
+      papel.setAttribute("tabindex", "-1");
+      papel.focus({ preventScroll: true });
+    }, { once: true });
+    return el;
+  }
+
+  // Tarjeta de canción, como las que se comparten desde una app de música
+  function crearCancion(datos) {
+    const { titulo, artista, enlace } = datos.cancion;
+    const busqueda = enlace || `https://open.spotify.com/search/${encodeURIComponent(titulo + " " + artista)}`;
+    const el = document.createElement("div");
+    el.className = "cancion";
+    el.innerHTML = `
+      <div class="cancion-tarjeta">
+        <div class="cancion-portada" aria-hidden="true">
+          <span class="cancion-disco"></span>
+          ${CORAZON}
+        </div>
+        <div class="cancion-info">
+          <p class="cancion-titulo"></p>
+          <p class="cancion-artista"></p>
+        </div>
+        <div class="cancion-barra" aria-hidden="true"><span></span></div>
+        <div class="cancion-tiempos" aria-hidden="true"><span>1:28</span><span>-2:12</span></div>
+        <div class="cancion-controles" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+          <span class="cancion-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+          <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+        </div>
+        <p class="cancion-pie">Sonando para ti</p>
+      </div>
+      <a class="boton cancion-escuchar" target="_blank" rel="noopener">Escuchar la canción</a>`;
+    el.querySelector(".cancion-titulo").textContent = titulo;
+    el.querySelector(".cancion-artista").textContent = artista;
+    el.querySelector(".cancion-escuchar").href = busqueda;
+    if (datos.mensaje) el.appendChild(crearMensaje(datos.mensaje));
+    return el;
+  }
+
+  // Dato relevante: un número grande que cuenta hacia arriba y sus equivalencias
+  function crearDato(dato) {
+    const el = document.createElement("div");
+    el.className = "dato";
+    el.innerHTML = `
+      <p class="dato-numero">0</p>
+      <p class="dato-unidad"></p>
+      <p class="dato-texto"></p>
+      <ul class="dato-detalles"></ul>
+      <p class="dato-fechas"></p>`;
+    el.querySelector(".dato-unidad").textContent = dato.unidad || "";
+    el.querySelector(".dato-texto").textContent = dato.texto || "";
+    el.querySelector(".dato-fechas").textContent = dato.fechas || "";
+    const lista = el.querySelector(".dato-detalles");
+    for (const d of dato.detalles || []) {
+      const li = document.createElement("li");
+      li.innerHTML = "<strong></strong><span></span>";
+      li.querySelector("strong").textContent = d.valor;
+      li.querySelector("span").textContent = d.texto;
+      lista.appendChild(li);
+    }
+    const numero = el.querySelector(".dato-numero");
+    const fin = Number(dato.numero) || 0;
+    const formato = (n) => n.toLocaleString("es-ES");
+    numero.textContent = formato(fin);
+    if (!reducirMovimiento) {
+      // Cuenta desde 0 hasta el número (si la pestaña está en segundo plano, se queda en el final)
+      const inicio = performance.now() + 300, dur = 1600;
+      const paso = (t) => {
+        const k = Math.min(1, Math.max(0, (t - inicio) / dur));
+        numero.textContent = formato(Math.round(fin * (1 - Math.pow(1 - k, 3))));
+        if (k < 1 && el.isConnected) requestAnimationFrame(paso);
+        else numero.textContent = formato(fin);
+      };
+      requestAnimationFrame(paso);
+    }
+    return el;
+  }
+
+  // Varias fotos como polaroids, cada una con su pie, y el texto debajo
+  function crearCollage(datos, enlaces) {
+    const el = document.createElement("div");
+    el.className = "collage";
+    const fotos = document.createElement("div");
+    fotos.className = "collage-fotos";
+    const pies = datos.pies || [];
+    enlaces.forEach((url, i) => {
+      const fig = document.createElement("figure");
+      fig.className = "polaroid";
+      fig.style.setProperty("--giro", [-4, 3, -2, 4, -3][i % 5] + "deg");
+      fig.style.animationDelay = i * 160 + "ms";
+      const a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = pies[i] || `Foto ${i + 1}`;
+      a.appendChild(img);
+      fig.appendChild(a);
+      if (pies[i]) {
+        const pie = document.createElement("figcaption");
+        pie.textContent = pies[i];
+        fig.appendChild(pie);
+      }
+      fotos.appendChild(fig);
+    });
+    el.appendChild(fotos);
+    if (datos.mensaje) el.appendChild(crearPergamino(datos.mensaje));
+    return el;
+  }
+
+  function crearPergamino(texto) {
+    const el = document.createElement("div");
+    el.className = "pergamino";
+    el.innerHTML = `
+      <span class="pergamino-rodillo" aria-hidden="true"></span>
+      <div class="pergamino-desliz">
+        <div class="pergamino-hoja">
+          <p class="pergamino-texto"></p>
+          <span class="pergamino-sello" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/></svg>
+          </span>
+        </div>
+      </div>
+      <span class="pergamino-rodillo" aria-hidden="true"></span>`;
+    el.querySelector(".pergamino-texto").textContent = texto;
+    return el;
   }
 
   async function crearVisor(datos, blob, url) {
@@ -358,7 +538,8 @@
     document.body.style.overflow = "";
     modalContenido.querySelectorAll("video, audio").forEach((m) => m.pause());
     modalContenido.innerHTML = "";
-    if (urlActual) { URL.revokeObjectURL(urlActual); urlActual = null; }
+    urls.forEach((u) => URL.revokeObjectURL(u));
+    urls = [];
     if (ultimoFoco) ultimoFoco.focus();
   }
 
@@ -416,7 +597,6 @@
     let clave;
 
     // Regalos acumulados sin abrir
-    disponibles.hidden = MODO_ABIERTO;
     if (disponiblesNumero.textContent !== String(porAbrir)) {
       if (porAbrir > Number(disponiblesNumero.textContent)) reiniciarAnimacion(disponibles, "salto", 650);
       disponiblesNumero.textContent = porAbrir;
@@ -426,12 +606,7 @@
     disponibles.setAttribute("aria-label",
       porAbrir === 0 ? "No tienes regalos sin abrir" : porAbrir === 1 ? "Tienes 1 regalo sin abrir" : `Tienes ${porAbrir} regalos sin abrir`);
 
-    if (MODO_ABIERTO) {
-      clave = "abierto";
-      cuenta.hidden = true;
-      cuentaTitulo.textContent = "Todas las cajas abiertas";
-      pista.textContent = "Modo para revisar las sorpresas. No se guarda nada.";
-    } else if (proxima === null) {
+    if (proxima === null) {
       // Ya están todas desbloqueadas
       clave = "todas-" + porAbrir;
       cuenta.hidden = true;
@@ -453,8 +628,8 @@
       } else {
         cuentaTitulo.textContent = proxima === TOTAL_DIAS ? "La última caja se abre en" : "El siguiente regalo se abre en";
         pista.textContent = abiertas.has(proxima - 1)
-          ? `La caja ${proxima}, el ${formatoHora(new Date(momento))}: 24 horas después de abrir la ${proxima - 1}.`
-          : `La caja ${proxima}, el ${formatoHora(new Date(momento))}.`;
+          ? `Es la caja ${proxima} y se abre el ${formatoHora(new Date(momento))}, 24 horas después de que abrieras la ${proxima - 1}.`
+          : `Es la caja ${proxima} y se abre el ${formatoHora(new Date(momento))}.`;
       }
     }
 
