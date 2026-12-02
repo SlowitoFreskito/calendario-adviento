@@ -75,40 +75,34 @@
 
   // ---------- Utilidades ----------
   const $ = (sel) => document.querySelector(sel);
-  const INICIO = new Date(ANIO, MES, 1); // la caja 1 se abre el 1 de diciembre a las 00:00
   const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const reducirMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Guardamos cuándo se abrió cada caja y cuándo se desbloqueó:
-  // { aperturas: { "1": 1764590160000, ... }, desbloqueos: { "2": ..., ... } }
-  const leerEstado = () => {
-    try {
-      const e = JSON.parse(localStorage.getItem(CLAVE_GUARDADO)) || {};
-      return { aperturas: e.aperturas || {}, desbloqueos: e.desbloqueos || {} };
-    } catch { return { aperturas: {}, desbloqueos: {} }; }
+  // Guardamos cuándo se abrió cada caja: { aperturas: { "1": 1764590160000, ... } }
+  const leerAperturas = () => {
+    try { return (JSON.parse(localStorage.getItem(CLAVE_GUARDADO)) || {}).aperturas || {}; }
+    catch { return {}; }
   };
-  const estado = leerEstado();
-  const { aperturas, desbloqueos } = estado;
+  const aperturas = leerAperturas();
   const abiertas = { has: (dia) => aperturas[dia] != null };
-  const guardar = () => {
-    try { localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(estado)); } catch { /* sin almacenamiento */ }
-  };
-  const guardarApertura = (dia) => { aperturas[dia] = ahora(); guardar(); };
 
-  // Cuándo se desbloquea cada caja:
-  // - la 1, el 1 de diciembre a las 00:00;
-  // - las demás, 24 horas después de abrir la anterior;
-  // - si la anterior no se abre, igualmente 24 horas después de que se desbloqueara,
-  //   así los regalos se van acumulando y nunca se pierde ninguno.
-  // Una caja ya desbloqueada se queda desbloqueada para siempre.
-  const desbloqueoDe = (dia) => {
-    if (dia === 1) return INICIO.getTime();
-    if (desbloqueos[dia] != null) return desbloqueos[dia];
-    const base = aperturas[dia - 1] ?? desbloqueoDe(dia - 1);
-    const momento = base + DIA_MS;
-    if (momento <= ahora()) { desbloqueos[dia] = momento; guardar(); }
-    return momento;
+  // Junta lo guardado con lo de esta pestaña (por si hay otra pestaña abierta):
+  // una caja abierta nunca vuelve a cerrarse y se queda con la primera fecha.
+  const sincronizar = () => {
+    const guardadas = leerAperturas();
+    for (const dia in guardadas) {
+      if (aperturas[dia] == null || guardadas[dia] < aperturas[dia]) aperturas[dia] = guardadas[dia];
+    }
   };
+  const guardar = () => {
+    sincronizar();
+    try { localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({ aperturas })); } catch { /* sin almacenamiento */ }
+  };
+  const guardarApertura = (dia) => { sincronizar(); if (aperturas[dia] == null) aperturas[dia] = ahora(); guardar(); };
+
+  // Cuándo se desbloquea cada caja: la caja N, el N de diciembre a las 00:00.
+  // Si no se abre, se queda esperando: los regalos se acumulan y nunca se pierde ninguno.
+  const desbloqueoDe = (dia) => new Date(ANIO, MES, dia).getTime();
   const estaDisponible = (dia) => abiertas.has(dia) || ahora() >= desbloqueoDe(dia);
 
   // La primera caja que todavía no se ha desbloqueado (o null si ya lo están todas).
@@ -558,7 +552,7 @@
 
   // ---------- Cuenta atrás ----------
   // Antes del 1 de diciembre cuenta hasta la primera caja. Después, cuenta
-  // hasta la siguiente: 24 horas desde que se abrió la anterior.
+  // hasta la siguiente caja, que se abre a las 00:00 de su día.
   const cuenta = $("#cuenta");
   const cuentaTitulo = $("#cuentaTitulo");
   const pista = $("#pista");
@@ -627,9 +621,7 @@
         pista.textContent = "El 1 de diciembre a las 00:00.";
       } else {
         cuentaTitulo.textContent = proxima === TOTAL_DIAS ? "La última caja se abre en" : "El siguiente regalo se abre en";
-        pista.textContent = abiertas.has(proxima - 1)
-          ? `Es la caja ${proxima} y se abre el ${formatoHora(new Date(momento))}, 24 horas después de que abrieras la ${proxima - 1}.`
-          : `Es la caja ${proxima} y se abre el ${formatoHora(new Date(momento))}.`;
+        pista.textContent = `Es la caja ${proxima} y se abre el ${formatoHora(new Date(momento))}.`;
       }
     }
 
