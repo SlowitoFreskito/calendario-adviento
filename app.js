@@ -284,8 +284,8 @@
       modalContenido.appendChild(crearDato(datos.dato));
       if (datos.mensaje) modalContenido.appendChild(crearMensaje(datos.mensaje));
     } else if (estilo === "pergamino" && datos.mensaje) {
-      // Cartas y dedicatorias: se desenrollan como un pergamino
-      modalContenido.appendChild(crearPergamino(datos.mensaje));
+      // Cartas y dedicatorias
+      modalContenido.appendChild(crearNota(datos.mensaje));
     } else if (datos.mensaje && estilo !== "collage") {
       modalContenido.appendChild(crearMensaje(datos.mensaje));
     }
@@ -428,18 +428,20 @@
     return el;
   }
 
-  // Varias fotos como polaroids, cada una con su pie, y el texto debajo
+  const parrafos = (texto) => (texto || "").split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
+
+  // Fotos como polaroids. Si cada foto tiene su texto, van como un álbum: foto y texto al lado.
   function crearCollage(datos, enlaces) {
     const el = document.createElement("div");
     el.className = "collage";
-    const fotos = document.createElement("div");
-    fotos.className = "collage-fotos";
     const pies = datos.pies || [];
-    enlaces.forEach((url, i) => {
+    const trozos = parrafos(datos.mensaje);
+    const textos = datos.textos || (trozos.length === enlaces.length ? trozos : null);
+
+    const polaroid = (url, i) => {
       const fig = document.createElement("figure");
       fig.className = "polaroid";
       fig.style.setProperty("--giro", [-4, 3, -2, 4, -3][i % 5] + "deg");
-      fig.style.animationDelay = i * 160 + "ms";
       const a = document.createElement("a");
       a.href = url;
       a.target = "_blank";
@@ -454,28 +456,58 @@
         pie.textContent = pies[i];
         fig.appendChild(pie);
       }
+      return fig;
+    };
+
+    if (textos) {
+      el.classList.add("album");
+      enlaces.forEach((url, i) => {
+        const fila = document.createElement("div");
+        fila.className = "recuerdo";
+        fila.style.animationDelay = i * 180 + "ms";
+        fila.appendChild(polaroid(url, i));
+        // Si el texto solo repite el pie de foto, la foto va sola
+        const limpio = (t) => (t || "").toLowerCase().replace(/[^a-záéíóúñü]/g, "");
+        if (textos[i] && limpio(textos[i]) !== limpio(pies[i])) {
+          const p = document.createElement("p");
+          p.className = "recuerdo-texto";
+          p.textContent = textos[i];
+          fila.appendChild(p);
+        } else {
+          fila.classList.add("solo");
+        }
+        el.appendChild(fila);
+      });
+      return el;
+    }
+
+    const fotos = document.createElement("div");
+    fotos.className = "collage-fotos";
+    enlaces.forEach((url, i) => {
+      const fig = polaroid(url, i);
+      fig.style.animationDelay = i * 160 + "ms";
       fotos.appendChild(fig);
     });
     el.appendChild(fotos);
-    if (datos.mensaje) el.appendChild(crearPergamino(datos.mensaje));
+    if (datos.mensaje) el.appendChild(crearNota(datos.mensaje));
     return el;
   }
 
-  function crearPergamino(texto) {
+  // Cartas y dedicatorias: una hoja de libreta sujeta con cinta, como la carta del buzón
+  function crearNota(texto) {
     const el = document.createElement("div");
-    el.className = "pergamino";
+    el.className = "nota";
     el.innerHTML = `
-      <span class="pergamino-rodillo" aria-hidden="true"></span>
-      <div class="pergamino-desliz">
-        <div class="pergamino-hoja">
-          <p class="pergamino-texto"></p>
-          <span class="pergamino-sello" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z"/></svg>
-          </span>
-        </div>
-      </div>
-      <span class="pergamino-rodillo" aria-hidden="true"></span>`;
-    el.querySelector(".pergamino-texto").textContent = texto;
+      <span class="nota-cinta izquierda" aria-hidden="true"></span>
+      <span class="nota-cinta derecha" aria-hidden="true"></span>
+      <div class="nota-texto"></div>
+      <span class="nota-corazon" aria-hidden="true">${CORAZON}</span>`;
+    const caja = el.querySelector(".nota-texto");
+    for (const parrafo of parrafos(texto)) {
+      const p = document.createElement("p");
+      p.textContent = parrafo;
+      caja.appendChild(p);
+    }
     return el;
   }
 
