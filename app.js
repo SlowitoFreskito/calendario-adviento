@@ -249,6 +249,7 @@
   const modalContenido = $("#modalContenido");
   let ultimoFoco = null;
 
+  let sonidos = [];       // trocitos de canciones sonando (se paran al cerrar)
   let urls = [];          // URLs temporales de los regalos descifrados (se liberan al cerrar)
   let peticion = 0;       // evita mezclar regalos si se abren dos seguidos
 
@@ -358,33 +359,93 @@
 
   // Tarjeta de canción, como las que se comparten desde una app de música
   function crearCancion(datos) {
-    const { titulo, artista, enlace } = datos.cancion;
+    const { titulo, artista, enlace, audio, portada } = datos.cancion;
+    const inicio = Number(datos.cancion.inicio) || 0;       // segundo del fragmento donde empieza
+    const duracion = Number(datos.cancion.duracion) || 7;   // segundos que suena
     const busqueda = enlace || `https://open.spotify.com/search/${encodeURIComponent(titulo + " " + artista)}`;
     const el = document.createElement("div");
     el.className = "cancion";
     el.innerHTML = `
       <div class="cancion-tarjeta">
         <div class="cancion-portada" aria-hidden="true">
-          <span class="cancion-disco"></span>
-          ${CORAZON}
+          <span class="cancion-disco"><span class="cancion-etiqueta">${CORAZON}</span></span>
         </div>
         <div class="cancion-info">
           <p class="cancion-titulo"></p>
           <p class="cancion-artista"></p>
         </div>
         <div class="cancion-barra" aria-hidden="true"><span></span></div>
-        <div class="cancion-tiempos" aria-hidden="true"><span>1:28</span><span>-2:12</span></div>
-        <div class="cancion-controles" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
-          <span class="cancion-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
-          <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+        <div class="cancion-tiempos" aria-hidden="true"><span class="cancion-pasado">0:00</span><span class="cancion-resta">-0:0${duracion}</span></div>
+        <div class="cancion-controles">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+          <button type="button" class="cancion-play" aria-label="Escuchar un trocito">
+            <svg class="icono-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <svg class="icono-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          </button>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
         </div>
         <p class="cancion-pie">Sonando para ti</p>
       </div>
-      <a class="boton cancion-escuchar" target="_blank" rel="noopener">Escuchar la canción</a>`;
+      <a class="boton cancion-escuchar" target="_blank" rel="noopener">Escuchar la canción entera</a>`;
     el.querySelector(".cancion-titulo").textContent = titulo;
     el.querySelector(".cancion-artista").textContent = artista;
     el.querySelector(".cancion-escuchar").href = busqueda;
+
+    if (portada) {
+      const etiqueta = el.querySelector(".cancion-etiqueta");
+      etiqueta.innerHTML = "";
+      etiqueta.style.backgroundImage = `url("${portada}")`;
+      el.querySelector(".cancion-portada").style.setProperty("--portada", `url("${portada}")`);
+      el.querySelector(".cancion-portada").classList.add("con-foto");
+    }
+
+    const play = el.querySelector(".cancion-play");
+    if (!audio) {
+      play.disabled = true;
+    } else {
+      // Un trocito de la canción: suena unos segundos y para
+      const sonido = new Audio();
+      sonido.preload = "none";
+      sonido.src = audio;
+      sonidos.push(sonido);
+      const barra = el.querySelector(".cancion-barra span");
+      const pasado = el.querySelector(".cancion-pasado");
+      const resta = el.querySelector(".cancion-resta");
+      const seg = (n) => `0:${String(Math.max(0, Math.round(n))).padStart(2, "0")}`;
+      let animacion = 0;
+
+      const pintar = () => {
+        const t = Math.min(duracion, Math.max(0, sonido.currentTime - inicio));
+        barra.style.width = (t / duracion) * 100 + "%";
+        pasado.textContent = seg(t);
+        resta.textContent = "-" + seg(duracion - t);
+        if (t >= duracion) parar(true);
+        else if (!sonido.paused) animacion = requestAnimationFrame(pintar);
+      };
+      const parar = (fin) => {
+        sonido.pause();
+        cancelAnimationFrame(animacion);
+        el.classList.remove("sonando");
+        play.setAttribute("aria-label", "Escuchar un trocito");
+        if (fin) { sonido.currentTime = inicio; barra.style.width = "100%"; }
+      };
+      play.addEventListener("click", async () => {
+        if (!sonido.paused) { parar(false); return; }
+        try {
+          const t = sonido.currentTime - inicio;
+          if (!(t >= 0 && t < duracion - .2)) sonido.currentTime = inicio;
+          el.classList.add("sonando");
+          play.setAttribute("aria-label", "Pausar");
+          await sonido.play();
+          animacion = requestAnimationFrame(pintar);
+        } catch {
+          parar(false);
+          avisar("No se ha podido reproducir. Prueba con el botón de escuchar la canción entera.");
+        }
+      });
+      sonido.addEventListener("ended", () => parar(true));
+    }
+
     if (datos.mensaje) el.appendChild(crearMensaje(datos.mensaje));
     return el;
   }
@@ -563,6 +624,8 @@
     modal.hidden = true;
     document.body.style.overflow = "";
     modalContenido.querySelectorAll("video, audio").forEach((m) => m.pause());
+    sonidos.forEach((m) => { m.pause(); m.removeAttribute("src"); });
+    sonidos = [];
     modalContenido.innerHTML = "";
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls = [];

@@ -1111,32 +1111,69 @@ body:has(.panel-prueba) .pie { padding-bottom: 16rem; }
   box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
 }
 
-.cancion-disco {
+.cancion-portada.con-foto::before {
+  content: "";
   position: absolute;
+  inset: -20%;
+  background: var(--portada) center / cover;
+  filter: blur(18px) saturate(1.2);
+  opacity: .85;
+}
+
+.cancion-disco {
+  position: relative;
   width: 78%;
   aspect-ratio: 1;
   border-radius: 50%;
+  display: grid;
+  place-items: center;
   background:
-    radial-gradient(circle, var(--arena) 0 9%, var(--laguna) 9.5% 11%, transparent 11.5%),
+    radial-gradient(circle, transparent 0 34%, #0c2725 34.5% 36%, transparent 36.5%),
     repeating-radial-gradient(circle, #10302d 0 2px, #1a3f3b 2px 4px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
   animation: girar 6s linear infinite;
-  opacity: .9;
+  animation-play-state: paused;
 }
+.cancion.sonando .cancion-disco { animation-play-state: running; }
 
-.cancion-portada svg { position: relative; width: 22%; fill: var(--coral); }
+/* Centro del disco: la carátula del álbum (o un corazón si no hay) */
+.cancion-etiqueta {
+  position: relative;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--arena) center / cover;
+  box-shadow: 0 0 0 3px rgba(255, 244, 226, .25);
+}
+.cancion-etiqueta::after {
+  content: "";
+  position: absolute;
+  width: 12%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0c2725;
+}
+.cancion-etiqueta svg { width: 55%; fill: var(--coral); }
 
 .cancion-info { margin-top: 1rem; }
 .cancion-titulo { font-family: var(--serif); font-weight: 700; font-size: 1.35rem; line-height: 1.2; }
 .cancion-artista { opacity: .75; font-weight: 500; }
 
 .cancion-barra { margin-top: .9rem; height: 4px; border-radius: 4px; background: rgba(233, 251, 247, .25); }
-.cancion-barra span { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--espuma); }
+.cancion-barra span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--espuma); }
 .cancion-tiempos { display: flex; justify-content: space-between; margin-top: .3rem; font-size: .75rem; opacity: .7; }
 
 .cancion-controles { display: flex; align-items: center; justify-content: center; gap: 1.8rem; margin-top: .4rem; }
 .cancion-controles svg { width: 1.6rem; fill: var(--espuma); }
-.cancion-play { width: 3.2rem; height: 3.2rem; border-radius: 50%; background: var(--espuma); display: grid; place-items: center; }
-.cancion-play svg { fill: var(--laguna); }
+.cancion-play { width: 3.4rem; height: 3.4rem; border: none; border-radius: 50%; background: var(--espuma); display: grid; place-items: center; cursor: pointer; transition: transform .15s ease; }
+.cancion-play:hover { transform: scale(1.06); }
+.cancion-play:focus-visible { outline: 3px solid var(--mostaza); outline-offset: 3px; }
+.cancion-play:disabled { cursor: default; transform: none; }
+.cancion-play svg { width: 1.6rem; fill: var(--laguna); }
+.cancion-play .icono-pausa, .cancion.sonando .cancion-play .icono-play { display: none; }
+.cancion.sonando .cancion-play .icono-pausa { display: block; }
 
 .cancion-pie { margin-top: .9rem; font-family: "Caveat", cursive; font-size: 1.3rem; text-align: center; color: var(--mostaza); }
 
