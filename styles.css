@@ -1084,6 +1084,90 @@ body:has(.panel-prueba) .pie { padding-bottom: 16rem; }
 }
 @keyframes papel-sale { from { transform: translateY(-40px) scaleY(.2); opacity: 0; } }
 
+/* ---------- Tarro de razones ---------- */
+.tarro { display: grid; justify-items: center; gap: .6rem; padding: .4rem 0; }
+
+.tarro-boton {
+  width: min(11rem, 50vw);
+  border: none;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 10px 14px rgba(8, 66, 62, .25));
+}
+.tarro-boton:focus-visible { outline: 3px solid var(--laguna); outline-offset: 6px; border-radius: 16px; }
+.tarro-boton:disabled { cursor: default; }
+.tarro-boton svg { display: block; width: 100%; overflow: visible; }
+.tarro-boton.sacudir-tarro { animation: tarro-sacude .45s ease; }
+
+.tarro-tapa { fill: var(--coral); }
+.tarro-tapa-raya { fill: var(--coral-hondo); opacity: .5; }
+.tarro-cristal { fill: rgba(233, 251, 247, .55); stroke: rgba(255, 255, 255, .95); stroke-width: 2.5; }
+.tarro-papelito { stroke: rgba(8, 66, 62, .25); stroke-width: .8; transition: opacity .4s ease, transform .4s ease; }
+.tarro-papelito.fuera { opacity: 0; }
+.tarro-brillo { fill: none; stroke: rgba(255, 255, 255, .9); stroke-width: 3.5; stroke-linecap: round; }
+.tarro-lazo { fill: none; stroke: var(--mostaza); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+.tarro-ayuda { font-weight: 500; color: rgba(8, 66, 62, .75); min-height: 1.5em; }
+.tarro-cuenta { font-family: "Caveat", cursive; font-weight: 700; font-size: 1.5rem; color: var(--coral-hondo); min-height: 1.4em; }
+
+.tarro-sacados {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem .9rem;
+  width: min(32rem, 100%);
+  margin-top: .4rem;
+}
+
+/* Papelito doblado: número arriba y la razón escrita a mano */
+.tarro-papel {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .45rem;
+  padding: 1rem .8rem 1.1rem;
+  text-align: center;
+  background:
+    linear-gradient(transparent 0 calc(50% - 1px), rgba(8, 66, 62, .06) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    #fffdf7;
+  border-radius: 3px;
+  box-shadow: 0 6px 14px rgba(8, 66, 62, .16);
+  transform: rotate(var(--giro, 0deg));
+}
+/* Esquina doblada */
+.tarro-papel::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1rem;
+  height: 1rem;
+  background: linear-gradient(135deg, #fffdf7 50%, rgba(8, 66, 62, .12) 50%);
+  border-top-left-radius: 3px;
+}
+.tarro-papel:nth-child(4n + 2), .tarro-papel:nth-child(4n + 3) { background-color: #fff4e2; }
+.tarro-papel p { font-family: "Caveat", cursive; font-weight: 500; font-size: clamp(1.2rem, 4vw, 1.45rem); line-height: 1.2; color: var(--laguna); }
+.tarro-numero {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--turquesa);
+  color: #fff;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: .95rem;
+}
+
+@keyframes tarro-sacude {
+  25% { transform: rotate(-6deg); }
+  60% { transform: rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tarro-boton.sacudir-tarro { animation: none; }
+}
+
 /* ---------- Tarjeta de canción ---------- */
 .cancion { display: grid; justify-items: center; gap: 1.1rem; }
 

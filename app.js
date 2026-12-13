@@ -279,6 +279,8 @@
 
     if (estilo === "galleta" && datos.mensaje) {
       modalContenido.appendChild(crearGalleta(datos.mensaje));
+    } else if (estilo === "tarro" && datos.razones) {
+      modalContenido.appendChild(crearTarro(datos.razones));
     } else if (estilo === "cancion" && datos.cancion) {
       modalContenido.appendChild(crearCancion(datos));
     } else if (estilo === "dato" && datos.dato) {
@@ -354,6 +356,79 @@
       papel.setAttribute("tabindex", "-1");
       papel.focus({ preventScroll: true });
     }, { once: true });
+    return el;
+  }
+
+  // Tarro de cristal lleno de papelitos: cada toque saca una razón
+  function crearTarro(razones) {
+    const el = document.createElement("div");
+    el.className = "tarro";
+    const colores = ["#fffdf7", "#f6aebb", "#f2c14e", "#e9fbf7", "#fff4e2"];
+    const papeles = razones.map((_, i) => {
+      const x = 22 + ((i * 37) % 56), y = 128 - Math.floor(i / 3) * 16 - (i % 3) * 3;
+      const giro = ((i * 47) % 70) - 35;
+      return `<rect class="tarro-papelito" data-i="${i}" x="${x}" y="${y}" width="18" height="9" rx="1.5"
+        transform="rotate(${giro} ${x + 9} ${y + 4.5})" fill="${colores[i % colores.length]}"/>`;
+    }).join("");
+    el.innerHTML = `
+      <button type="button" class="tarro-boton" aria-label="Sacar un papelito del tarro">
+        <svg viewBox="0 0 120 160" aria-hidden="true">
+          <rect class="tarro-tapa" x="28" y="8" width="64" height="16" rx="4"/>
+          <rect class="tarro-tapa-raya" x="28" y="14" width="64" height="3"/>
+          <path class="tarro-cristal" d="M32 24 h56 v8 q14 6 14 24 v84 q0 14 -14 14 h-56 q-14 0 -14 -14 v-84 q0 -18 14 -24 z"/>
+          <g class="tarro-papeles">${papeles}</g>
+          <path class="tarro-brillo" d="M26 60 q0 -14 8 -20 M24 76 v48"/>
+          <path class="tarro-lazo" d="M44 30 q-8 -8 -2 -12 q6 -2 10 10 q4 -12 10 -10 q6 4 -2 12"/>
+        </svg>
+      </button>
+      <p class="tarro-ayuda">Toca el tarro para sacar un papelito</p>
+      <p class="tarro-cuenta" aria-live="polite"></p>
+      <div class="tarro-sacados"></div>`;
+
+    // Orden barajado (pero el mismo cada vez que se abre)
+    const orden = razones.map((_, i) => i);
+    let semilla = 1528;
+    for (let i = orden.length - 1; i > 0; i--) {
+      semilla = (semilla * 9301 + 49297) % 233280;
+      const j = Math.floor((semilla / 233280) * (i + 1));
+      [orden[i], orden[j]] = [orden[j], orden[i]];
+    }
+
+    const boton = el.querySelector(".tarro-boton");
+    const cuenta = el.querySelector(".tarro-cuenta");
+    const sacados = el.querySelector(".tarro-sacados");
+    let n = 0;
+    boton.addEventListener("click", () => {
+      if (n >= razones.length) return;
+      const i = orden[n++];
+      el.querySelector(`.tarro-papelito[data-i="${n - 1}"]`)?.classList.add("fuera");
+      reiniciarAnimacion(boton, "sacudir-tarro", 450);
+      const papel = document.createElement("div");
+      papel.className = "tarro-papel";
+      const giro = ((n * 53) % 7) - 3;
+      papel.style.setProperty("--giro", giro + "deg");
+      papel.innerHTML = `<span class="tarro-numero"></span><p></p>`;
+      papel.querySelector(".tarro-numero").textContent = n;
+      papel.querySelector("p").textContent = razones[i];
+      sacados.appendChild(papel);   // en orden: 1 2 / 3 4 / ...
+
+      // El papel sale por la boca del tarro, da un saltito y vuela a su sitio
+      if (!reducirMovimiento && papel.animate) {
+        const tarro = boton.getBoundingClientRect();
+        const fin = papel.getBoundingClientRect();
+        const dx = tarro.left + tarro.width / 2 - (fin.left + fin.width / 2);
+        const dy = tarro.top + tarro.height * .15 - (fin.top + fin.height / 2);
+        papel.animate([
+          { transform: `translate(${dx}px, ${dy + 40}px) scale(.15) rotate(-25deg)`, opacity: 0 },
+          { transform: `translate(${dx}px, ${dy - 60}px) scale(.55) rotate(12deg)`, opacity: 1, offset: .35 },
+          { transform: `translate(0, 0) scale(1) rotate(${giro}deg)`, opacity: 1 }
+        ], { duration: 900, easing: "cubic-bezier(.3, .8, .3, 1)" });
+        setTimeout(() => papel.scrollIntoView({ behavior: "smooth", block: "nearest" }), 650);
+      }
+      cuenta.textContent = n < razones.length ? `${n} de ${razones.length}` : `Las ${razones.length}. Y muchas más.`;
+      el.querySelector(".tarro-ayuda").textContent = n < razones.length ? "Toca otra vez para sacar otra" : "";
+      if (n >= razones.length) { boton.disabled = true; el.classList.add("vacio"); }
+    });
     return el;
   }
 
