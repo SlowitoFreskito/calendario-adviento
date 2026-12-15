@@ -572,7 +572,7 @@
     el.className = "collage";
     const pies = datos.pies || [];
     const trozos = parrafos(datos.mensaje);
-    const textos = datos.textos || (trozos.length === enlaces.length ? trozos : null);
+    const textos = datos.textos || (datos.album !== false && trozos.length === enlaces.length ? trozos : null);
 
     const polaroid = (url, i) => {
       const fig = document.createElement("figure");
