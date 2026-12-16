@@ -282,14 +282,15 @@
     } else if (estilo === "tarro" && datos.razones) {
       modalContenido.appendChild(crearTarro(datos.razones));
     } else if (estilo === "cancion" && datos.cancion) {
-      modalContenido.appendChild(crearCancion(datos));
+      // Si el trocito va como archivo cifrado, la tarjeta se pone cuando se descarga
+      if (!partes.length) modalContenido.appendChild(crearCancion(datos));
     } else if (estilo === "dato" && datos.dato) {
       modalContenido.appendChild(crearDato(datos.dato));
       if (datos.mensaje) modalContenido.appendChild(crearMensaje(datos.mensaje));
     } else if (estilo === "pergamino" && datos.mensaje) {
       // Cartas y dedicatorias
       modalContenido.appendChild(crearNota(datos.mensaje));
-    } else if (datos.mensaje && estilo !== "collage") {
+    } else if (datos.mensaje && estilo !== "collage" && estilo !== "cancion") {
       modalContenido.appendChild(crearMensaje(datos.mensaje));
     }
 
@@ -304,6 +305,8 @@
         const enlaces = blobs.map((b) => { const u = URL.createObjectURL(b); urls.push(u); return u; });
         if (estilo === "collage") {
           hueco.replaceWith(crearCollage(datos, enlaces));
+        } else if (estilo === "cancion" && datos.cancion) {
+          hueco.replaceWith(crearCancion({ ...datos, cancion: { ...datos.cancion, audio: enlaces[0] } }));
         } else {
           const visores = await Promise.all(partes.map((p, i) => crearVisor(p, blobs[i], enlaces[i])));
           hueco.replaceWith(...visores);
