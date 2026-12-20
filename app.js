@@ -274,6 +274,7 @@
     if (datos.titulo) $("#modalTitulo").textContent = datos.titulo;
     modalContenido.innerHTML = "";
 
+    modalContenido.closest(".modal-hoja")?.classList.remove("con-fotos");
     const partes = datos.partes || [];
     const estilo = datos.estilo || (partes.length ? "" : "pergamino");
 
@@ -305,6 +306,7 @@
         const enlaces = blobs.map((b) => { const u = URL.createObjectURL(b); urls.push(u); return u; });
         if (estilo === "collage") {
           hueco.replaceWith(crearCollage(datos, enlaces));
+          modalContenido.closest(".modal-hoja")?.classList.add("con-fotos");
         } else if (estilo === "cancion" && datos.cancion) {
           hueco.replaceWith(crearCancion({ ...datos, cancion: { ...datos.cancion, audio: enlaces[0] } }));
         } else {

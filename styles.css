@@ -1332,8 +1332,33 @@ body:has(.panel-prueba) .pie { padding-bottom: 16rem; }
   .polaroid { width: calc(33.333% - .5rem); }
 }
 
+/* Días de fotos: ventana más ancha y fotos grandes */
+.modal-hoja.con-fotos { width: min(64rem, 100%); }
+.con-fotos .collage-fotos { gap: 1.4rem 1rem; }
+.con-fotos .collage-fotos .polaroid { width: min(92%, 22rem); max-width: none; padding: .7rem .7rem .4rem; }
+@media (min-width: 700px) {
+  .con-fotos .collage-fotos .polaroid { width: calc(50% - 1rem); }
+}
+@media (min-width: 1000px) {
+  .con-fotos .collage-fotos .polaroid { width: calc(33.333% - 1rem); }
+}
+.con-fotos .album { max-width: 46rem; margin-inline: auto; }
+
 @keyframes polaroid-cae { from { transform: translateY(-30px) rotate(0deg); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .galleta-boton, .cancion-disco, .polaroid, .galleta-papel, .dato-detalles li { animation: none; }
+}
+
+/* Álbum con fotos más grandes en la ventana ancha */
+.con-fotos .album { max-width: 54rem; }
+.con-fotos .recuerdo { grid-template-columns: minmax(0, 20rem) 1fr; gap: 1.8rem; }
+.con-fotos .recuerdo:nth-child(even) { grid-template-columns: 1fr minmax(0, 20rem); }
+.con-fotos .recuerdo.solo,
+.con-fotos .recuerdo.solo:nth-child(even) { grid-template-columns: minmax(0, 22rem); }
+.con-fotos .recuerdo-texto { font-size: clamp(1.4rem, 2.4vw, 1.8rem); }
+@media (max-width: 520px) {
+  .con-fotos .recuerdo,
+  .con-fotos .recuerdo:nth-child(even) { grid-template-columns: 1fr; }
+  .con-fotos .album .polaroid { width: min(22rem, 92%); }
 }
