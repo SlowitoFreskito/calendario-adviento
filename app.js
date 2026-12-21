@@ -282,6 +282,8 @@
       modalContenido.appendChild(crearGalleta(datos.mensaje));
     } else if (estilo === "tarro" && datos.razones) {
       modalContenido.appendChild(crearTarro(datos.razones));
+    } else if (estilo === "cosas" && datos.cosas) {
+      modalContenido.appendChild(crearCosas(datos.cosas));
     } else if (estilo === "cancion" && datos.cancion) {
       // Si el trocito va como archivo cifrado, la tarjeta se pone cuando se descarga
       if (!partes.length) modalContenido.appendChild(crearCancion(datos));
@@ -434,6 +436,46 @@
       el.querySelector(".tarro-ayuda").textContent = n < razones.length ? "Toca otra vez para sacar otra" : "";
       if (n >= razones.length) { boton.disabled = true; el.classList.add("vacio"); }
     });
+    return el;
+  }
+
+  // Tarjetas con un corazón: al tocar cada una se da la vuelta y enseña una cosa
+  function crearCosas(cosas) {
+    const el = document.createElement("div");
+    el.className = "cosas";
+    el.innerHTML = `
+      <p class="cosas-ayuda">Toca cada corazón para darle la vuelta</p>
+      <div class="cosas-rejilla"></div>
+      <p class="cosas-cuenta" aria-live="polite"></p>`;
+    const rejilla = el.querySelector(".cosas-rejilla");
+    const cuenta = el.querySelector(".cosas-cuenta");
+    let vistas = 0;
+    const contar = () => {
+      cuenta.textContent = vistas < cosas.length
+        ? `${vistas} de ${cosas.length}`
+        : `Las ${cosas.length}. Y me dejo muchas.`;
+    };
+    cosas.forEach((cosa, i) => {
+      const carta = document.createElement("button");
+      carta.type = "button";
+      carta.className = "cosa";
+      carta.setAttribute("aria-label", `Tarjeta ${i + 1}, sin descubrir`);
+      carta.innerHTML = `
+        <span class="cosa-giro">
+          <span class="cosa-cara cosa-delante">${CORAZON}<b>${i + 1}</b></span>
+          <span class="cosa-cara cosa-detras"></span>
+        </span>`;
+      carta.querySelector(".cosa-detras").textContent = cosa;
+      carta.addEventListener("click", () => {
+        if (carta.classList.contains("vista")) return;
+        carta.classList.add("vista");
+        carta.setAttribute("aria-label", `${i + 1}: ${cosa}`);
+        vistas++;
+        contar();
+      });
+      rejilla.appendChild(carta);
+    });
+    contar();
     return el;
   }
 

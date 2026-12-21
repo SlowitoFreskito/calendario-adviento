@@ -1362,3 +1362,42 @@ body:has(.panel-prueba) .pie { padding-bottom: 16rem; }
   .con-fotos .recuerdo:nth-child(even) { grid-template-columns: 1fr; }
   .con-fotos .album .polaroid { width: min(22rem, 92%); }
 }
+
+/* ---------- Tarjetas que se dan la vuelta (cosas que me gustan de ti) ---------- */
+.cosas { display: grid; gap: .9rem; text-align: center; }
+.cosas-ayuda { font-weight: 500; color: rgba(8, 66, 62, .75); }
+.cosas-cuenta { font-family: "Caveat", cursive; font-weight: 700; font-size: 1.6rem; color: var(--coral-hondo); }
+.cosas-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+@media (min-width: 640px) { .cosas-rejilla { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.cosa { display: grid; padding: 0; border: none; background: none; cursor: pointer; perspective: 700px; border-radius: 14px; }
+.cosa:focus-visible { outline: 3px solid var(--laguna); outline-offset: 3px; }
+.cosa.vista { cursor: default; }
+.cosa-giro { display: grid; min-height: 8.2rem; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3, .8, .3, 1); }
+.cosa.vista .cosa-giro { transform: rotateY(180deg); }
+.cosa-cara {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  box-shadow: 0 5px 12px rgba(8, 66, 62, .18);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.cosa-delante { background: var(--turquesa); color: #fff; }
+.cosa:nth-child(3n + 2) .cosa-delante { background: #f6aebb; }
+.cosa:nth-child(3n) .cosa-delante { background: var(--mostaza); }
+.cosa-delante svg { grid-area: 1 / 1; width: 4.4rem; height: 4.4rem; fill: var(--coral); }
+.cosa-delante svg * { fill: var(--coral); }
+.cosa-delante b { grid-area: 1 / 1; font-family: var(--serif); font-size: 1.25rem; color: #fff; }
+.cosa-detras {
+  transform: rotateY(180deg);
+  padding: .7rem .6rem;
+  background: #fffdf7;
+  color: var(--laguna);
+  font-family: "Caveat", cursive;
+  font-weight: 700;
+  font-size: 1.4rem;
+  line-height: 1.1;
+}
+@media (prefers-reduced-motion: reduce) { .cosa-giro { transition: none; } }
