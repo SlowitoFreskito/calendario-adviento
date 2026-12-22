@@ -669,6 +669,11 @@
     enlaces.forEach((url, i) => {
       const fig = polaroid(url, i);
       fig.style.animationDelay = i * 160 + "ms";
+      // Fotos horizontales marcadas en textos.json: enteras y a lo ancho, arriba
+      if ((datos.apaisadas || []).includes(i + 1)) {
+        fig.classList.add("apaisada");
+        fotos.classList.add("con-apaisada");
+      }
       fotos.appendChild(fig);
     });
     el.appendChild(fotos);

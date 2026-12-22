@@ -1401,3 +1401,9 @@ body:has(.panel-prueba) .pie { padding-bottom: 16rem; }
   line-height: 1.1;
 }
 @media (prefers-reduced-motion: reduce) { .cosa-giro { transition: none; } }
+
+/* Foto horizontal entera, encima de las demás */
+.con-fotos .con-apaisada .polaroid { max-width: 26rem; }
+.con-fotos .con-apaisada .polaroid.apaisada { order: -1; width: min(96%, 46rem); max-width: none; --giro: -1.2deg !important; }
+.con-apaisada .apaisada img { aspect-ratio: auto; height: auto; }
+@media (min-width: 700px) { .con-fotos .con-apaisada .polaroid:not(.apaisada) { width: calc(50% - 1rem); } }
